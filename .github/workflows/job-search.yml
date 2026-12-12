@@ -2,6 +2,11 @@ name: JobOKO to Telegram
 
 on:
   workflow_dispatch:
+    inputs:
+      preview:
+        description: Include previously sent jobs without updating history
+        type: boolean
+        default: false
   schedule:
     - cron: '0 19 * * *'
       timezone: Asia/Ho_Chi_Minh
@@ -29,6 +34,12 @@ jobs:
           set -euo pipefail
           staging="$(mktemp -d)"
           trap 'rm -rf -- "$staging"' EXIT
+          data_dir="$PWD/data"
+          if [[ "${{ inputs.preview }}" == "true" ]]; then
+            data_dir="$staging/preview-data"
+            mkdir "$data_dir"
+            head -n 1 data/viec-lam.csv > "$data_dir/viec-lam.csv"
+          fi
           node scripts/prepare-cloud-workflow.mjs "$staging/workflow.json" "$staging/credentials.json"
           n8n() {
             docker run --rm --user "$(id -u):$(id -g)" \
@@ -37,7 +48,7 @@ jobs:
               --env N8N_DIAGNOSTICS_ENABLED=false \
               --env GENERIC_TIMEZONE=Asia/Ho_Chi_Minh \
               --env TZ=Asia/Ho_Chi_Minh \
-              --mount "type=bind,source=$PWD/data,target=/project/data" \
+              --mount "type=bind,source=$data_dir,target=/project/data" \
               --mount "type=bind,source=$staging,target=/runtime" \
               docker.n8n.io/n8nio/n8n:2.50.9 "$@"
           }
@@ -52,6 +63,7 @@ jobs:
             exit 1
           }
       - name: Save job history
+        if: ${{ !inputs.preview }}
         run: |
           git add -- data/viec-lam.csv
           if git diff --cached --quiet; then
