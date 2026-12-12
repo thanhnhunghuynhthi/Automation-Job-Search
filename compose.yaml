@@ -1,0 +1,24 @@
+name: nv14vieclam
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.50.9
+    working_dir: /project
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_HOST: localhost
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+      GENERIC_TIMEZONE: Asia/Ho_Chi_Minh
+      TZ: Asia/Ho_Chi_Minh
+      N8N_RESTRICT_FILE_ACCESS_TO: /project/data
+      N8N_CONCURRENCY_PRODUCTION_LIMIT: "1"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    volumes:
+      - job_n8n_state:/home/node/.n8n
+      - ./data:/project/data
+      - ./workflows:/project/workflows:ro
+    restart: unless-stopped
+
+volumes:
+  job_n8n_state:
+

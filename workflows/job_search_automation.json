@@ -1,0 +1,522 @@
+{
+  "name": "Nhiệm vụ 14 - Tổng hợp việc làm CNTT",
+  "nodes": [
+    {
+      "name": "Chạy thủ công",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {},
+      "id": "116efa6a-ca3b-40d1-9bc5-3e451b0194ed"
+    },
+    {
+      "name": "Mỗi ngày lúc 19h00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 19 * * *"
+            }
+          ]
+        }
+      },
+      "id": "85ffc16a-c403-48ca-9f8a-f780d94db2df"
+    },
+    {
+      "name": "Cấu hình",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { chatId: '', csvPath: './data/viec-lam.csv' } }];"
+      },
+      "id": "abb0bcb0-4ec2-4c0b-b235-c4eaed5cb630"
+    },
+    {
+      "name": "Chuẩn hóa và lọc việc làm",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const collected = new Date().toISOString();\nconst jobs = [];\nlet readable = 0;\nconst fold = value => String(value ?? \"\").normalize(\"NFD\").replace(/\\p{M}/gu, \"\").replace(/đ/gi, \"d\").toLowerCase();\nfor (const [index, {json}] of $input.all().entries()) {\n  const body = json.body ?? json.data;\n  if (Number(json.statusCode ?? 200) !== 200 || typeof body !== \"string\") continue;\n  const blocks = [...body.matchAll(/<script\\b[^>]*type=\"application\\/ld\\+json\"[^>]*>([\\s\\S]*?)<\\/script>/gi)];\n  let job;\n  for (const [, raw] of blocks) {\n    let data;\n    try { data = JSON.parse(raw); } catch { continue; }\n    const entries = Array.isArray(data) ? data : (data[\"@graph\"] ?? [data]);\n    job = entries.find(entry => entry?.[\"@type\"] === \"JobPosting\");\n    if (job) break;\n  }\n  if (!job) continue;\n  readable++;\n  const title = String(job.title ?? \"\").trim();\n  const company = String(job.hiringOrganization?.name ?? \"\").trim();\n  const location = [job.jobLocation ?? []].flat().flatMap(p => [p.address?.addressRegion, p.address?.addressLocality]).filter(Boolean).join(\", \");\n  const published = String(job.datePosted ?? \"\");\n  if (!title || !company || !Number.isFinite(Date.parse(published))) continue;\n  if (Date.parse(published) > Date.now() || Date.now() - Date.parse(published) >= 14 * 86400000) continue;\n  if (job.validThrough && Date.parse(job.validThrough) <= Date.now()) continue;\n  if (!/ho chi minh|\\bhcm\\b/.test(fold(location)) && job.jobLocationType !== \"TELECOMMUTE\") continue;\n  const position = fold(title);\n  if (/\\b(senior|lead|manager|director|head)\\b|truong phong|truong nhom/.test(position)) continue;\n  const relevant = /phan mem|kiem thu|lap trinh|developer|software|tester|\\bqa\\b|\\bdevops\\b|\\bit\\b|cong nghe thong tin|data engineer|business analyst|an ninh mang/.test(position);\n  if (!relevant) continue;\n  const url = $(\"Lấy link việc làm JobOKO\").all()[index].json.url;\n  const id = \"joboko:\" + url.split(\"-xvi\").at(-1);\n  jobs.push({id,key:id,title,company,location,salary:\"\",description:\"\",published,collected,url,source:\"JobOKO\"});\n}\nif (!readable) throw new Error(\"Không xác minh được thông tin từ trang tuyển dụng JobOKO.\");\njobs.sort((a,b) => b.published.localeCompare(a.published));\nreturn [{json:{jobs,collected,total:$input.all().length,incomplete:$input.all().length-readable,errors:[],checked:1}}];"
+      },
+      "id": "0ebf5e2d-c954-42d7-9b47-891b112c101a"
+    },
+    {
+      "name": "Đọc CSV đã lưu",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        2560,
+        100
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "={{ $('Cấu hình').first().json.csvPath }}",
+        "options": {}
+      },
+      "id": "a3c29463-f99b-4d10-adf9-35e8e5455601",
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Loại trùng và lập tóm tắt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2560,
+        380
+      ],
+      "parameters": {
+        "jsCode": "\nconst scan = $('Chuẩn hóa và lọc việc làm').first().json;\nconst archived = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8').replace(/^\\ufeff/,'');\nconst header = 'id_tin,khoa_trung,vi_tri,cong_ty,dia_diem,muc_luong,yeu_cau_hoac_mo_ta,ngay_dang,thoi_gian_thu_thap,url_ung_tuyen,nguon';\nconst lines = archived.trimEnd().split(/\\r?\\n/);\nif (lines[0] !== header) throw new Error('CSV không đúng mẫu. Kiểm tra tệp trước khi ghi.');\nconst ids = new Set(), keys = new Set();\nfor (const line of lines.slice(1)) {\n  const [id, key] = line.split(',', 2);\n  if (!id || !key) throw new Error('CSV có dòng thiếu ID hoặc khóa trùng.');\n  ids.add(id);\n  keys.add(key);\n}\nconst matches = [];\nconst currentIds = new Set(), currentKeys = new Set();\nfor (const job of scan.jobs) {\n  const id = encodeURIComponent(job.id);\n  const key = encodeURIComponent(job.key);\n  if (currentIds.has(id) || currentKeys.has(key)) continue;\n  matches.push({ ...job, id, key });\n  currentIds.add(id);\n  currentKeys.add(key);\n}\nconst cutoff = new Date(scan.collected).getTime() - 14 * 24 * 60 * 60 * 1000;\nconst fresh = matches.filter(job => !ids.has(job.id) && !keys.has(job.key) &&\n  (!job.published || Date.parse(job.published) >= cutoff));\nconst csvCell = value => {\n  const text = String(value ?? '').replace(/\\s+/g,' ').trim();\n  return '\"' + (/^[=+@-]/.test(text) ? \"'\" : '') + text.replace(/\"/g,'\"\"') + '\"';\n};\nconst rows = fresh.map(j => [j.id,j.key,...[j.title,j.company,j.location,j.salary,j.description,j.published,j.collected,j.url,j.source].map(csvCell)].join(','));\nconst localDate = new Intl.DateTimeFormat('vi-VN', {timeZone:'Asia/Ho_Chi_Minh', day:'2-digit', month:'2-digit', year:'numeric'});\nconst day = localDate.format(new Date(scan.collected));\nconst title = 'BẢN TIN TUYỂN DỤNG CNTT | ' + day;\nconst intro = [title];\nif (fresh.length) {\n  intro.push('Có ' + fresh.length + ' tin mới phù hợp.');\n} else if (scan.errors.length === scan.checked) {\n  intro.push('Chưa thể kiểm tra tin mới vì các nguồn tuyển dụng đang gặp lỗi.');\n} else {\n  intro.push('Lượt này chưa phát hiện thêm tin phù hợp.');\n}\nif (scan.errors.length) intro.push('Nguồn gặp lỗi: ' + scan.errors.map(error => error.source).join(', '));\n\nconst summary = intro.join('\\n');\nconst telegramJobs = fresh.map(({title, company, url, source}) => ({title, company, url, source}));\nconst item = { json: {\n    collected: scan.collected, total:scan.total, newCount:fresh.length, matched:matches.length,\n    incomplete:scan.incomplete, sourcesFailed:scan.errors, summary, telegramJobs, hasNew:fresh.length > 0,\n    telegramConfigured:Boolean($('Cấu hình').first().json.chatId.trim()),\n}};\nif (rows.length) {\n  const chunk = (archived.endsWith('\\n') ? '' : '\\r\\n') + rows.join('\\r\\n') + '\\r\\n';\n  item.binary = { data: await this.helpers.prepareBinaryData(Buffer.from(chunk,'utf8'),'viec-lam.csv','text/csv') };\n}\nreturn [item];\n"
+      },
+      "id": "221010f9-03b7-4578-95d0-904158a17124"
+    },
+    {
+      "name": "Có tin mới?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        430
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c4f6819e-9a0f-4d94-9aa3-7c9c6177534c",
+              "leftValue": "={{ $json.hasNew }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5062f832-7dda-4631-b8e5-fe5b58440403"
+    },
+    {
+      "name": "Nối tin mới vào CSV",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        430
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $('Cấu hình').first().json.csvPath }}",
+        "dataPropertyName": "data",
+        "options": {
+          "append": true
+        }
+      },
+      "id": "40be6295-0359-4f77-aaf7-6201168b7bb0"
+    },
+    {
+      "name": "Đã cấu hình Telegram?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2320,
+        380
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "72f651af-adab-450a-a050-8ea580040809",
+              "leftValue": "={{ $('Loại trùng và lập tóm tắt').first().json.telegramConfigured }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "434442a5-e5fc-472e-8917-22936892f017"
+    },
+    {
+      "name": "Gửi tóm tắt Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        350
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Cấu hình').first().json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "952607fd-16eb-4ef4-b2d4-52ffd3428c42",
+      "disabled": true
+    },
+    {
+      "name": "Ghi nhận chưa cấu hình Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        580
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{...$('Loại trùng và lập tóm tắt').first().json,telegram:'Chưa gửi vì chưa đặt Chat ID.'}}];"
+      },
+      "id": "c0be9d26-a1fd-47c2-851b-6463e8343dfd"
+    },
+    {
+      "id": "dedc3954-7b1f-42d0-b72c-5f88365f8ca0",
+      "name": "Chia thông báo Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        350
+      ],
+      "parameters": {
+        "jsCode": "const report = $('Loại trùng và lập tóm tắt').first().json;\nconst escape = value => String(value).replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'})[c]);\nconst parts = new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(new Date(report.collected));\nconst fields = Object.fromEntries(parts.map(part => [part.type,part.value]));\nconst date = [fields.day,fields.month,fields.year].join('/');\nconst jobs = report.telegramJobs;\nconst header = '<b>💼 BẢN TIN VIỆC LÀM CNTT</b>\\n🗓️ Ngày '+date;\nconst count = jobs.length\n  ? \"✨ Có <b>\"+jobs.length+\" cơ hội việc làm mới</b> hôm nay!\"\n  : \"Chưa tìm thấy việc làm mới phù hợp hôm nay.\";\nconst footer = '<i>✨ Cơ hội mới mỗi ngày, tiến gần hơn đến công việc mơ ước.</i>\\n🤖 Bản tin được tổng hợp và gửi tự động.';\nconst messages = [];\nlet rows = [];\nlet length = 0;\nfunction flush() {\n  const heading = messages.length ? header+' (tiếp theo)' : header+'\\n\\n'+count;\n  messages.push({json:{text:[heading,rows.join('\\n\\n'),footer].filter(Boolean).join('\\n\\n')}});\n  rows=[];\n  length=0;\n}\nfor (const [index, job] of jobs.entries()) {\n  const title = String(index+1).padStart(2,'0')+'. '+job.title.slice(0,180);\n  const company = job.company.slice(0,120);\n  const size = title.length+company.length+20;\n  if(rows.length && length+size>3500) flush();\n  rows.push('<b>'+escape(title)+'</b>\\n'+escape(company)+' · <a href=\"'+escape(job.url)+'\">Xem thêm ↗</a>');\n  length+=size;\n}\nflush();\nreturn messages;\n"
+      }
+    },
+    {
+      "id": "803ebd8f-337a-4ef1-90a9-1804bccec249",
+      "name": "Dữ liệu tin mới để lưu",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "return [$('Loại trùng và lập tóm tắt').first()];"
+      },
+      "position": [
+        720,
+        430
+      ]
+    },
+    {
+      "id": "0cbe27eb-14f4-482e-9067-c77fcb0de751",
+      "name": "Danh mục JobOKO",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        100
+      ],
+      "parameters": {
+        "jsCode": "return [{\"json\":{\"url\":\"https://vn.joboko.com/tim-viec-lam-tester-tai-ho-chi-minh\"}},{\"json\":{\"url\":\"https://vn.joboko.com/tim-viec-lam-nhan-vien-lap-trinh-web-tai-ho-chi-minh\"}}];"
+      }
+    },
+    {
+      "id": "fa09390b-877d-4fe8-9c25-3750e1079a76",
+      "name": "Đọc danh sách JobOKO",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1660,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 12000,
+          "batching": {
+            "batch": {
+              "batchSize": 3,
+              "batchInterval": 400
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "62537cb8-85bb-4780-aabf-c355c1b63126",
+      "name": "Lấy link việc làm JobOKO",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const found = new Set();\nlet available = 0;\nfor (const {json} of $input.all()) {\n  const body = json.body ?? json.data ?? \"\";\n  if (Number(json.statusCode ?? 200) !== 200 || typeof body !== \"string\") continue;\n  const jobPaths = [...body.matchAll(/href=[\"'](?:https:\\/\\/vn\\.joboko\\.com)?(\\/viec-lam-[^\"\\s/?#<>]+-xvi\\d+)(?:[?#][^\"\\x27\\s<>]*)?[\"']/gi)];\n  if (!jobPaths.length) continue;\n  available++;\n  const unique = new Set(jobPaths.map(([, path]) => path));\n  for (const path of [...unique].slice(0, 12)) found.add(\"https://vn.joboko.com\" + path);\n}\nif (!available) throw new Error(\"JobOKO không trả về danh sách việc làm có thể đọc được.\");\nreturn [...found].map(url => ({json:{url}}));"
+      }
+    },
+    {
+      "id": "9b9639b9-6ff8-4b69-825a-65f3d2e3325f",
+      "name": "Đọc chi tiết JobOKO",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2100,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 12000,
+          "batching": {
+            "batch": {
+              "batchSize": 3,
+              "batchInterval": 400
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Chạy thủ công": {
+      "main": [
+        [
+          {
+            "node": "Cấu hình",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cấu hình": {
+      "main": [
+        [
+          {
+            "node": "Danh mục JobOKO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chuẩn hóa và lọc việc làm": {
+      "main": [
+        [
+          {
+            "node": "Đọc CSV đã lưu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đọc CSV đã lưu": {
+      "main": [
+        [
+          {
+            "node": "Loại trùng và lập tóm tắt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loại trùng và lập tóm tắt": {
+      "main": [
+        [
+          {
+            "node": "Đã cấu hình Telegram?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có tin mới?": {
+      "main": [
+        [
+          {
+            "node": "Nối tin mới vào CSV",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Đã cấu hình Telegram?": {
+      "main": [
+        [
+          {
+            "node": "Chia thông báo Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận chưa cấu hình Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chia thông báo Telegram": {
+      "main": [
+        [
+          {
+            "node": "Gửi tóm tắt Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gửi tóm tắt Telegram": {
+      "main": [
+        [
+          {
+            "node": "Dữ liệu tin mới để lưu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi nhận chưa cấu hình Telegram": {
+      "main": [
+        [
+          {
+            "node": "Dữ liệu tin mới để lưu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dữ liệu tin mới để lưu": {
+      "main": [
+        [
+          {
+            "node": "Có tin mới?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mỗi ngày lúc 19h00": {
+      "main": [
+        [
+          {
+            "node": "Cấu hình",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Danh mục JobOKO": {
+      "main": [
+        [
+          {
+            "node": "Đọc danh sách JobOKO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đọc danh sách JobOKO": {
+      "main": [
+        [
+          {
+            "node": "Lấy link việc làm JobOKO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy link việc làm JobOKO": {
+      "main": [
+        [
+          {
+            "node": "Đọc chi tiết JobOKO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đọc chi tiết JobOKO": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn hóa và lọc việc làm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "versionId": "935087c4-553c-4242-9d74-efe1718c0768",
+  "tags": [],
+  "id": "JobSearchNv14VN1"
+}

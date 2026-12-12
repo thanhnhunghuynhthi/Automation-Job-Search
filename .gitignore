@@ -1,0 +1,5 @@
+.n8n-runtime/
+.env
+/docs/
+.env.*
+node_modules/
