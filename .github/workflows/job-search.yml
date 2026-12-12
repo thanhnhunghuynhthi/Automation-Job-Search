@@ -8,8 +8,8 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '30 13 * * *' # 20:30 giờ Việt Nam
-    - cron: '45 13 * * *' # 20:45 giờ Việt Nam, lượt dự phòng
+    - cron: '0 0 * * *' # 07:00 giờ Việt Nam
+    - cron: '15 0 * * *' # 07:15 giờ Việt Nam, lượt dự phòng
 
 permissions:
   contents: write
@@ -82,7 +82,7 @@ jobs:
           BULLETIN_DATE: ${{ steps.daily.outputs.date }}
         run: |
           if git diff --quiet -- data/viec-lam.csv; then
-            echo "No qualifying new jobs were sent."
+            echo "No qualifying jobs were found; the Telegram notice was sent."
           else
             echo "New jobs were sent and added to the CSV."
           fi
