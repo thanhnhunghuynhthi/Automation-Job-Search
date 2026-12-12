@@ -2,7 +2,7 @@
 
 Dự án dùng **n8n** để tìm tin tuyển dụng trên **JobOKO**, ưu tiên việc làm CNTT tại TP.HCM. **GitHub Actions** chạy workflow theo lịch **07:00 mỗi ngày theo giờ Việt Nam**, kể cả khi máy cá nhân tắt. GitHub đôi khi có thể bắt đầu lượt chạy muộn hơn giờ đặt lịch.
 
-Workflow bắt đầu từ hai trang tìm kiếm về kiểm thử phần mềm và lập trình web. Hệ thống đọc từng bài, chỉ giữ tin đăng trong ngày theo giờ Việt Nam và lọc theo tiêu chí tuyển dụng và đối chiếu [lịch sử gửi](data/viec-lam.csv) để tránh gửi trùng. Bản tin Telegram có tiêu đề **💼 BẢN TIN VIỆC LÀM CNTT**. Khi có tin mới, bản tin liệt kê vị trí, công ty và liên kết **Xem thêm**. Nếu lượt kiểm tra hoàn tất mà chưa có tin mới phù hợp, bot gửi thông báo trên Telegram.
+Workflow bắt đầu từ hai trang tìm kiếm về kiểm thử phần mềm và lập trình web. Hệ thống đọc từng bài, lọc tin phù hợp trong 14 ngày gần nhất và đối chiếu [lịch sử gửi](data/viec-lam.csv) để tránh gửi trùng. Tin đăng sau lượt chạy buổi sáng vẫn có thể được gửi vào sáng hôm sau. Bản tin Telegram có tiêu đề **💼 BẢN TIN VIỆC LÀM CNTT**. Khi có tin mới, bản tin liệt kê vị trí, công ty và liên kết **Xem thêm**. Nếu lượt kiểm tra hoàn tất mà chưa có tin mới phù hợp, bot gửi thông báo trên Telegram.
 
 ## Chạy tự động trên GitHub
 
