@@ -4,6 +4,16 @@ Dự án dùng **n8n** để tìm tin tuyển dụng trên **JobOKO**, ưu tiên
 
 Workflow bắt đầu từ hai trang tìm kiếm về kiểm thử phần mềm và lập trình web. Hệ thống đọc từng bài, lọc tin phù hợp trong 14 ngày gần nhất và đối chiếu [lịch sử gửi](data/viec-lam.csv) để tránh gửi trùng. Tin đăng sau lượt chạy buổi sáng vẫn có thể được gửi vào sáng hôm sau. Bản tin Telegram có tiêu đề **💼 BẢN TIN VIỆC LÀM CNTT**. Khi có tin mới, bản tin liệt kê vị trí, công ty và liên kết **Xem thêm**. Nếu lượt kiểm tra hoàn tất mà chưa có tin mới phù hợp, bot gửi thông báo trên Telegram.
 
+## Tiêu chí lọc việc làm
+
+- Nhận diện việc làm CNTT qua chức danh và thông tin ngành nghề. Ưu tiên TP.HCM và chấp nhận việc từ xa.
+- Sắp xếp từ mới đến cũ, đánh dấu tin trong 24 giờ và tin trên 24 đến 48 giờ. Các tin chưa gửi còn lại trong 14 ngày gần nhất nằm phía sau.
+- Bỏ qua tin hết hạn, thiếu hạn hoặc có hạn không hợp lệ. Hiển thị cảnh báo kèm ngày hết hạn nếu còn tối đa 72 giờ.
+- Nếu nguồn chỉ ghi ngày, tính ngày đăng từ đầu ngày và hạn ứng tuyển đến hết ngày theo giờ Việt Nam.
+- Lọc trùng theo mã tin JobOKO. Khi không còn tin mới phù hợp sau khi kiểm tra, bot gửi “Hôm nay không có tin việc làm mới phù hợp.”
+
+Chạy `node scripts/test-job-filters.mjs` để kiểm tra bộ lọc bằng dữ liệu mẫu mà không gửi Telegram.
+
 ## Chạy tự động trên GitHub
 
 [Workflow GitHub Actions](.github/workflows/job-search.yml) trên nhánh `main` được lên lịch chạy một lần mỗi ngày lúc **07:00** theo giờ Việt Nam. Mỗi lượt chạy thông thường ghi dấu đã kiểm tra và lưu các tin đã gửi vào CSV trên GitHub. Sử dụng [trang Actions](https://github.com/thanhnhunghuynhthi/Automation-Job-Search/actions/workflows/job-search.yml) để xem kết quả.
