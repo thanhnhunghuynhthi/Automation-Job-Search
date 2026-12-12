@@ -6,7 +6,7 @@ Workflow bắt đầu từ hai trang tìm kiếm về kiểm thử phần mềm 
 
 ## Chạy tự động trên GitHub
 
-Repo này đã có [workflow GitHub Actions](.github/workflows/job-search.yml) trên nhánh `main`. Mỗi lượt chạy thông thường lưu các tin đã gửi vào CSV trên GitHub. Sử dụng [trang Actions](https://github.com/thanhnhunghuynhthi/Automation-Job-Search/actions/workflows/job-search.yml) để xem kết quả.
+Repo này đã có [workflow GitHub Actions](.github/workflows/job-search.yml) trên nhánh `main`. Lịch chính là **20:30** và có lượt dự phòng lúc **20:45** nếu chưa hoàn tất kiểm tra việc làm trong ngày. Mỗi lượt chạy thông thường ghi dấu đã kiểm tra và lưu các tin đã gửi vào CSV trên GitHub. Sử dụng [trang Actions](https://github.com/thanhnhunghuynhthi/Automation-Job-Search/actions/workflows/job-search.yml) để xem kết quả.
 
 Nếu cài trên một repo khác, bật GitHub Actions và đưa workflow vào nhánh mặc định. Trong **Settings → Secrets and variables → Actions**, tạo hai **Repository secrets** sau.
 
@@ -21,7 +21,7 @@ Mở cuộc trò chuyện với bot và gửi `/start` một lần để bot có
 2. Bật tùy chọn **Include previously sent jobs without updating history** để bản tin thử có thể hiện lại các tin phù hợp đăng trong ngày mà bot đã gửi. Chế độ này dùng CSV tạm nên lịch sử gửi hằng ngày vẫn được giữ nguyên.
 3. Bấm **Run workflow** và mở cuộc trò chuyện với bot trên Telegram để xem bản tin.
 
-Bỏ chọn tùy chọn trên nếu muốn chạy ngay theo cách của lịch 20:30, có lọc trùng và cập nhật lịch sử gửi.
+Bỏ chọn tùy chọn trên nếu muốn chạy như lịch 20:30, có lọc trùng và cập nhật lịch sử gửi. Lượt chạy sẽ bỏ qua nếu hôm đó đã kiểm tra xong.
 
 ## Chạy n8n trên máy
 
