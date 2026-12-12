@@ -1,0 +1,64 @@
+name: JobOKO to Telegram
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 19 * * *'
+      timezone: Asia/Ho_Chi_Minh
+
+permissions:
+  contents: write
+
+concurrency:
+  group: job-search-history
+  cancel-in-progress: false
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Run n8n workflow
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          staging="$(mktemp -d)"
+          trap 'rm -rf -- "$staging"' EXIT
+          node scripts/prepare-cloud-workflow.mjs "$staging/workflow.json" "$staging/credentials.json"
+          n8n() {
+            docker run --rm --user "$(id -u):$(id -g)" \
+              --env N8N_USER_FOLDER=/runtime \
+              --env N8N_RESTRICT_FILE_ACCESS_TO=/project/data \
+              --env N8N_DIAGNOSTICS_ENABLED=false \
+              --env GENERIC_TIMEZONE=Asia/Ho_Chi_Minh \
+              --env TZ=Asia/Ho_Chi_Minh \
+              --mount "type=bind,source=$PWD/data,target=/project/data" \
+              --mount "type=bind,source=$staging,target=/runtime" \
+              docker.n8n.io/n8nio/n8n:2.50.9 "$@"
+          }
+          n8n import:credentials --input=/runtime/credentials.json
+          rm -- "$staging/credentials.json"
+          n8n import:workflow --input=/runtime/workflow.json > "$staging/import.log" 2>&1 || {
+            echo "::error::Could not import the n8n workflow."
+            exit 1
+          }
+          n8n execute --id=JobSearchNv14VN1 > "$staging/execution.log" 2>&1 || {
+            echo "::error::n8n execution failed. Execution output is withheld because it may contain Telegram data."
+            exit 1
+          }
+      - name: Save job history
+        run: |
+          git add -- data/viec-lam.csv
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m 'Update JobOKO job history'
+          git pull --rebase
+          git push origin HEAD
