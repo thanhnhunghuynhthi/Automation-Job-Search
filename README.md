@@ -2,7 +2,7 @@
 
 Dự án dùng **n8n** để tìm tin tuyển dụng trên **JobOKO**, ưu tiên việc làm CNTT tại TP.HCM. **GitHub Actions** chạy workflow theo lịch **20:30 mỗi ngày theo giờ Việt Nam**, kể cả khi máy cá nhân tắt. GitHub đôi khi có thể bắt đầu lượt chạy muộn hơn giờ đặt lịch.
 
-Workflow bắt đầu từ hai trang tìm kiếm về kiểm thử phần mềm và lập trình web. Hệ thống đọc từng bài, lọc tin theo tiêu chí tuyển dụng và đối chiếu [lịch sử gửi](data/viec-lam.csv) để tránh gửi trùng. Bản tin Telegram có tiêu đề **💼 BẢN TIN VIỆC LÀM CNTT**. Khi có tin mới, bản tin liệt kê vị trí, công ty và liên kết **Xem thêm**. Khi đã kiểm tra xong và chưa có tin mới phù hợp, bot gửi thông báo trong chat.
+Workflow bắt đầu từ hai trang tìm kiếm về kiểm thử phần mềm và lập trình web. Hệ thống đọc từng bài, chỉ giữ tin đăng trong ngày theo giờ Việt Nam và lọc theo tiêu chí tuyển dụng và đối chiếu [lịch sử gửi](data/viec-lam.csv) để tránh gửi trùng. Bản tin Telegram có tiêu đề **💼 BẢN TIN VIỆC LÀM CNTT**. Khi có tin mới, bản tin liệt kê vị trí, công ty và liên kết **Xem thêm**. Bot chỉ gửi bản tin khi có ít nhất một việc làm phù hợp.
 
 ## Chạy tự động trên GitHub
 
@@ -18,7 +18,7 @@ Mở cuộc trò chuyện với bot và gửi `/start` một lần để bot có
 ## Chạy thử và xem bản tin
 
 1. Vào **Actions → JobOKO to Telegram → Run workflow**.
-2. Bật tùy chọn **Include previously sent jobs without updating history** để bản tin thử có thể hiện lại các tin phù hợp đã gửi. Chế độ này dùng CSV tạm nên lịch sử gửi hằng ngày vẫn được giữ nguyên.
+2. Bật tùy chọn **Include previously sent jobs without updating history** để bản tin thử có thể hiện lại các tin phù hợp đăng trong ngày mà bot đã gửi. Chế độ này dùng CSV tạm nên lịch sử gửi hằng ngày vẫn được giữ nguyên.
 3. Bấm **Run workflow** và mở cuộc trò chuyện với bot trên Telegram để xem bản tin.
 
 Bỏ chọn tùy chọn trên nếu muốn chạy ngay theo cách của lịch 20:30, có lọc trùng và cập nhật lịch sử gửi.
