@@ -18,7 +18,7 @@ Mở cuộc trò chuyện với bot và gửi `/start` một lần để bot có
 ## Chạy thử và xem bản tin
 
 1. Vào **Actions → JobOKO to Telegram → Run workflow**.
-2. Bật tùy chọn **Include previously sent jobs without updating history** để bản tin thử có thể hiện lại các tin phù hợp đăng trong ngày mà bot đã gửi. Chế độ này dùng CSV tạm nên lịch sử gửi hằng ngày vẫn được giữ nguyên.
+2. Bật **Preview jobs from the last 14 days without updating history** để xem các tin phù hợp trong 14 ngày gần nhất, kể cả tin đã gửi. Bản tin hiển thị số cơ hội thực tế và dùng CSV tạm để giữ nguyên lịch sử gửi hằng ngày.
 3. Bấm **Run workflow** và mở cuộc trò chuyện với bot trên Telegram để xem bản tin.
 
 Bỏ chọn tùy chọn trên nếu muốn chạy như lịch 07:00, có lọc trùng và cập nhật lịch sử gửi. Lượt chạy sẽ bỏ qua nếu hôm đó đã kiểm tra xong.

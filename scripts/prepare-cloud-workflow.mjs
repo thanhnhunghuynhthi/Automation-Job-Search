@@ -12,7 +12,8 @@ const workflow = JSON.parse(readFileSync(
   new URL('../workflows/job_search_automation.json', import.meta.url), 'utf8',
 ));
 const config = workflow.nodes.find((node) => node.name === 'Cấu hình');
-config.parameters.jsCode = `return [{ json: { chatId: ${JSON.stringify(chatId)}, csvPath: '/project/data/viec-lam.csv' } }];`;
+const preview = process.env.PREVIEW === 'true';
+config.parameters.jsCode = `return [{ json: { chatId: ${JSON.stringify(chatId)}, preview: ${preview}, csvPath: '/project/data/viec-lam.csv' } }];`;
 
 const credential = {
   id: 'JobSearchTelegram',

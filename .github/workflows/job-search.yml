@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       preview:
-        description: Include previously sent jobs without updating history
+        description: Preview jobs from the last 14 days without updating history
         type: boolean
         default: false
   schedule:
@@ -41,6 +41,7 @@ jobs:
       - name: Run n8n workflow
         if: ${{ steps.daily.outputs.skip != 'true' }}
         env:
+          PREVIEW: ${{ inputs.preview }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
@@ -48,7 +49,7 @@ jobs:
           staging="$(mktemp -d)"
           trap 'rm -rf -- "$staging"' EXIT
           data_dir="$PWD/data"
-          if [[ "${{ inputs.preview }}" == "true" ]]; then
+          if [[ "$PREVIEW" == "true" ]]; then
             data_dir="$staging/preview-data"
             mkdir "$data_dir"
             head -n 1 data/viec-lam.csv > "$data_dir/viec-lam.csv"
