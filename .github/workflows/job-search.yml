@@ -9,7 +9,6 @@ on:
         default: false
   schedule:
     - cron: '0 0 * * *' # 07:00 giờ Việt Nam
-    - cron: '15 0 * * *' # 07:15 giờ Việt Nam, lượt dự phòng
 
 permissions:
   contents: write

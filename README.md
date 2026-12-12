@@ -6,7 +6,7 @@ Workflow bắt đầu từ hai trang tìm kiếm về kiểm thử phần mềm 
 
 ## Chạy tự động trên GitHub
 
-Repo này đã có [workflow GitHub Actions](.github/workflows/job-search.yml) trên nhánh `main`. Lịch chính là **07:00** và có lượt dự phòng lúc **07:15** nếu chưa hoàn tất kiểm tra việc làm trong ngày. Mỗi lượt chạy thông thường ghi dấu đã kiểm tra và lưu các tin đã gửi vào CSV trên GitHub. Sử dụng [trang Actions](https://github.com/thanhnhunghuynhthi/Automation-Job-Search/actions/workflows/job-search.yml) để xem kết quả.
+[Workflow GitHub Actions](.github/workflows/job-search.yml) trên nhánh `main` được lên lịch chạy một lần mỗi ngày lúc **07:00** theo giờ Việt Nam. Mỗi lượt chạy thông thường ghi dấu đã kiểm tra và lưu các tin đã gửi vào CSV trên GitHub. Sử dụng [trang Actions](https://github.com/thanhnhunghuynhthi/Automation-Job-Search/actions/workflows/job-search.yml) để xem kết quả.
 
 Nếu cài trên một repo khác, bật GitHub Actions và đưa workflow vào nhánh mặc định. Trong **Settings → Secrets and variables → Actions**, tạo hai **Repository secrets** sau.
 
